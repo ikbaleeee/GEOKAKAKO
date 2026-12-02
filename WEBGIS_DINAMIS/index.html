@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="id">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>GeoKaKao IK-13: WebGIS Dinamis Harga & Sentra Kakao Lampung (2019–2023)</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700;800&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://unpkg.com/@turf/turf@6/turf.min.js"></script>
+
+  <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+  <div id="app">
+    <div id="sidebar">
+      <div class="sidebar-header">
+        <div class="badge-group">
+          <span class="badge"><i class="fa-solid fa-graduation-cap"></i> KELOMPOK IK-13 • UNILA 2026</span>
+          <button class="dss-info-btn" onclick="openDssModal()">
+            <i class="fa-solid fa-circle-info"></i> Analisis & DSS
+          </button>
+        </div>
+        <h1><i class="fa-solid fa-seedling"></i> GeoKaKao Lampung</h1>
+        <p>Dinamika Spasio-Temporal Luas, Produksi, Produktivitas & Harga Kakao Provinsi Lampung (2019–2023) Berbasis
+          WebGIS</p>
+      </div>
+
+      <div class="sidebar-content">
+        <!-- TIME-SERIES CONTROL -->
+        <div class="timeline-card">
+          <div class="timeline-title">
+            <span><i class="fa-solid fa-clock-rotate-left"></i> Runtun Waktu Dinamis (5+1)</span>
+            <span class="active-year-pill" id="active-year-badge">Tahun 2023</span>
+          </div>
+          <div class="year-buttons" id="year-buttons-container">
+            <button class="year-btn" onclick="setYear(2019)">2019</button>
+            <button class="year-btn" onclick="setYear(2020)">2020</button>
+            <button class="year-btn" onclick="setYear(2021)">2021</button>
+            <button class="year-btn" onclick="setYear(2022)">2022</button>
+            <button class="year-btn active" onclick="setYear(2023)">2023</button>
+          </div>
+          <div class="timeline-actions">
+            <button class="anim-btn" id="play-btn" onclick="togglePlayAnimation()">
+              <i class="fa-solid fa-play"></i> Putar Runtun Waktu
+            </button>
+            <button class="demo-input-btn" onclick="openDemoModal()">
+              <i class="fa-solid fa-wand-magic-sparkles"></i> Input 2024 (SIMULASI)
+            </button>
+          </div>
+        </div>
+
+        <!-- ACTIVE PRICE BOX -->
+        <div class="price-box">
+          <div class="price-box-title">
+            <span><i class="fa-solid fa-chart-line"></i> Data Dinamis: Harga Produsen Kakao</span>
+            <span class="sim-tag" id="price-sim-badge">Acuan Kementan + Simulasi Kab</span>
+          </div>
+          <div class="price-val-row">
+            <div>
+              <div class="price-current" id="price-display">Rp 25.284 / Kg</div>
+              <div style="font-size:10px; color:#475569;" id="price-sub-label">Acuan Provinsi Lampung 2023 (Tabel 2.35
+                Hal 51/78)</div>
+            </div>
+            <div class="price-growth" id="price-growth-display">+15,36% YoY</div>
+          </div>
+          <div class="chart-container-price">
+            <canvas id="chartPrice"></canvas>
+          </div>
+        </div>
+
+        <!-- QUICK STATS -->
+        <div class="stat-grid">
+          <div class="stat-card">
+            <div class="label">Total Produksi</div>
+            <div class="val" id="stat-prod">45.637 <span style="font-size:10px;">Ton</span></div>
+            <div class="sub" id="stat-prod-sub">Disbun Prov. Lampung</div>
+          </div>
+          <div class="stat-card">
+            <div class="label">Total Luas Lahan</div>
+            <div class="val" id="stat-luas">76.516 <span style="font-size:10px;">Ha</span></div>
+            <div class="sub">Perkebunan Rakyat</div>
+          </div>
+          <div class="stat-card">
+            <div class="label">Rata-rata Hasil</div>
+            <div class="val" id="stat-prdk">596 <span style="font-size:10px;">Kg/Ha</span></div>
+            <div class="sub">Produktivitas Wilayah</div>
+          </div>
+          <div class="stat-card accent">
+            <div class="label">Sentra Terbesar</div>
+            <div class="val" id="stat-sentra">Pesawaran</div>
+            <div class="sub" id="stat-sentra-sub">21.412 Ton (46,9%)</div>
+          </div>
+        </div>
+
+        <!-- THEMATIC LAYERS -->
+        <div class="section-title"><i class="fa-solid fa-layer-group"></i> Pilihan 6 Layer Peta Tematik (P1–P6)</div>
+
+        <button class="theme-btn active" id="btn-theme-harga" onclick="setThematic('harga')">
+          <i class="fa-solid fa-sack-dollar" style="color:#16a34a;"></i>
+          <div>
+            <div style="font-weight:800; color:#14532d;">P5. Dinamika Harga Produsen (Rp/Kg) <span
+                class="sim-tag">SIMULASI KAB</span></div>
+            <span style="font-size:9.3px; color:#475569; font-weight:normal;">Koroplet Runtun Waktu dari Acuan Prov.
+              Kementan RI</span>
+          </div>
+        </button>
+
+        <button class="theme-btn" id="btn-theme-produksi" onclick="setThematic('produksi')">
+          <i class="fa-solid fa-cubes" style="color:#0284c7;"></i>
+          <div>
+            <div>P3. Distribusi Produksi Kakao (Ton)</div>
+            <span style="font-size:9.3px; color:#64748b; font-weight:normal;">Titik Proporsional Centroid & Klasifikasi
+              Volume Panen</span>
+          </div>
+        </button>
+
+        <button class="theme-btn" id="btn-theme-luas" onclick="setThematic('luas')">
+          <i class="fa-solid fa-tree" style="color:#059669;"></i>
+          <div>
+            <div>P6. Distribusi Luas Areal Perkebunan (Ha)</div>
+            <span style="font-size:9.3px; color:#64748b; font-weight:normal;">Luas Lahan Kakao Rakyat Per
+              Kabupaten/Kota</span>
+          </div>
+        </button>
+
+        <button class="theme-btn" id="btn-theme-produktivitas" onclick="setThematic('produktivitas')">
+          <i class="fa-solid fa-bolt" style="color:#ea580c;"></i>
+          <div>
+            <div>Produktivitas Tanaman Kakao (Kg/Ha)</div>
+            <span style="font-size:9.3px; color:#64748b; font-weight:normal;">Rasio Relatif Efisiensi Lahan Per
+              Hektare</span>
+          </div>
+        </button>
+
+        <button class="theme-btn" id="btn-theme-prioritas" onclick="setThematic('prioritas')">
+          <i class="fa-solid fa-award" style="color:#d97706;"></i>
+          <div>
+            <div>P4. Potensi Prioritas Sentra Kakao (MCDA)</div>
+            <span style="font-size:9.3px; color:#64748b; font-weight:normal;">Skor Berbobot: Produksi 40%, Luas 35%,
+              Produktivitas 25%</span>
+          </div>
+        </button>
+
+        <button class="theme-btn" id="btn-theme-admin" onclick="setThematic('admin')">
+          <i class="fa-solid fa-map" style="color:#475569;"></i>
+          <div>
+            <div>P1. Peta Lokasi Studi Administrasi (Nominal)</div>
+            <span style="font-size:9.3px; color:#64748b; font-weight:normal;">Batas 15 Kabupaten/Kota & Pusat
+              Pemerintahan</span>
+          </div>
+        </button>
+
+        <!-- OVERLAYS -->
+        <div class="section-title"><i class="fa-solid fa-sliders"></i> Lapisan Overlay & Data Dinamis</div>
+        <div class="toggle-row">
+          <span><i class="fa-solid fa-industry" style="color:#7c3aed; margin-right:6px;"></i> P2. Titik Fasilitas
+            Pascapanen (<span id="fasilitas-count-badge">0</span>)</span>
+          <label class="switch"><input type="checkbox" id="toggle-fasilitas" checked
+              onchange="toggleOverlay('fasilitas')"><span class="slider"></span></label>
+        </div>
+        <div style="display:flex; gap:6px; margin:6px 0 8px;">
+          <button onclick="openAddFasilitasModal()"
+            style="flex:1; background:#7c3aed; color:#fff; border:none; border-radius:6px; padding:7px 8px; font-size:10.5px; font-weight:700; cursor:pointer;">
+            <i class="fa-solid fa-plus"></i> Tambah Fasilitas
+          </button>
+          <button id="btn-pick-map" onclick="togglePickMapMode()"
+            style="flex:1; background:#f1f5f9; color:#334155; border:1px solid #cbd5e1; border-radius:6px; padding:7px 8px; font-size:10.5px; font-weight:700; cursor:pointer;">
+            <i class="fa-solid fa-location-crosshairs"></i> Klik Peta
+          </button>
+        </div>
+        <div id="pick-map-hint"
+          style="display:none; background:#fef3c7; color:#92400e; font-size:10px; padding:6px 8px; border-radius:6px; margin-bottom:6px; border:1px solid #fde68a;">
+          <i class="fa-solid fa-hand-pointer"></i> Klik lokasi mana saja di peta Lampung untuk mengisi koordinat
+          otomatis.
+        </div>
+        <div class="toggle-row">
+          <span><i class="fa-solid fa-road" style="color:#ea580c; margin-right:6px;"></i> Jaringan Jalan Nasional & Tol
+            (BIG)</span>
+          <label class="switch"><input type="checkbox" id="toggle-jalan" checked onchange="toggleOverlay('jalan')"><span
+              class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <span><i class="fa-solid fa-building-flag" style="color:#0284c7; margin-right:6px;"></i> Pusat Pemerintahan /
+            Ibukota Daerah</span>
+          <label class="switch"><input type="checkbox" id="toggle-ibukota" checked
+              onchange="toggleOverlay('ibukota')"><span class="slider"></span></label>
+        </div>
+        <div class="toggle-row">
+          <span><i class="fa-solid fa-circle-dot" style="color:#dc2626; margin-right:6px;"></i> Centroid Proporsional
+            Wilayah</span>
+          <label class="switch"><input type="checkbox" id="toggle-centroid" checked
+              onchange="toggleOverlay('centroid')"><span class="slider"></span></label>
+        </div>
+
+        <!-- ANALISIS SPASIAL -->
+        <div class="section-title"><i class="fa-solid fa-draw-polygon"></i> Analisis & Query Spasial (Turf.js)</div>
+        <div style="background:#f8fafc; border:1px solid #e2e8f0; border-radius:8px; padding:9px; margin-bottom:10px;">
+          <div style="font-size:10.5px; font-weight:700; color:#0f172a; margin-bottom:6px;">
+            1. Analisis Radius / Buffer Jangkauan
+          </div>
+          <div style="display:flex; gap:6px; margin-bottom:6px;">
+            <select id="buffer-radius-km"
+              style="width:92px; padding:6px; border:1px solid #cbd5e1; border-radius:6px; font-size:10.5px; font-weight:700;">
+              <option value="5">5 km</option>
+              <option value="10">10 km</option>
+              <option value="25" selected>25 km</option>
+              <option value="50">50 km</option>
+            </select>
+            <button id="btn-buffer-pick" onclick="toggleBufferMode()"
+              style="flex:1; background:#0284c7; color:#fff; border:none; border-radius:6px; padding:6px 8px; font-size:10.5px; font-weight:700; cursor:pointer;">
+              <i class="fa-solid fa-bullseye"></i> Pilih Titik Buffer
+            </button>
+            <button onclick="clearSpatialAnalysis()" title="Reset Analisis"
+              style="background:#e2e8f0; color:#334155; border:none; border-radius:6px; padding:6px 9px; font-size:10.5px; font-weight:700; cursor:pointer;">
+              <i class="fa-solid fa-rotate-left"></i>
+            </button>
+          </div>
+          <div style="font-size:10.5px; font-weight:700; color:#0f172a; margin:8px 0 5px;">
+            2. Hitungan Titik dalam Wilayah (Point-in-Polygon)
+          </div>
+          <button onclick="runPointInPolygonAnalysis()"
+            style="width:100%; background:#166534; color:#fff; border:none; border-radius:6px; padding:7px 8px; font-size:10.5px; font-weight:700; cursor:pointer;">
+            <i class="fa-solid fa-calculator"></i> Hitung Fasilitas per Kabupaten
+          </button>
+          <div id="spatial-result-box"
+            style="display:none; margin-top:8px; background:#ffffff; border:1px solid #cbd5e1; border-radius:6px; padding:8px; font-size:10.5px; color:#334155; max-height:175px; overflow-y:auto;">
+          </div>
+        </div>
+
+        <!-- LEGEND -->
+        <div class="legend-box" id="legend-container"></div>
+      </div>
+
+      <div class="sidebar-footer">
+        <strong>Penyusun Kelompok IK-13 (S1 Ilmu Komputer, FMIPA UNILA):</strong><br>
+        Elisa Tisya N. (2417051018) • Ikbal Feri A. (2417051031) • Alyssa Putri H. (2417051051)<br>
+        <strong>DSS Untuk:</strong> Dinas Perkebunan Prov. Lampung & Pemda Kab/Kota
+      </div>
+    </div>
+
+    <!-- MAP CANVAS -->
+    <div id="map"></div>
+
+    <!-- MAP HEADER OVERLAY -->
+    <div class="map-header-overlay">
+      <h2 id="overlayMapTitle"><i class="fa-solid fa-sack-dollar"></i> P5. Dinamika Harga Kakao (2023)</h2>
+      <p id="overlayMapSub">Koroplet estimasi spasial (SIMULASI) dari acuan resmi Kementan RI Hal 51/78.</p>
+    </div>
+  </div>
+
+  <!-- MODAL TAMBAH / EDIT FASILITAS  -->
+  <div class="modal-overlay" id="fasilitasModal">
+    <div class="modal-box">
+      <div class="modal-header" style="background:#5b21b6;">
+        <h2 id="fasilitasModalTitle"><i class="fa-solid fa-industry"></i> Tambah Fasilitas Kakao</h2>
+        <span onclick="closeFasilitasModal()" style="cursor:pointer; font-size:18px;"><i
+            class="fa-solid fa-xmark"></i></span>
+      </div>
+      <div class="modal-body">
+        <input type="hidden" id="fasId">
+        <div class="form-group">
+          <label>Nama Fasilitas *</label>
+          <input type="text" id="fasNama" placeholder="Contoh: UPH Fermentasi Kakao Maju">
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div class="form-group">
+            <label>Kategori *</label>
+            <select id="fasKategori"
+              style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+              <option value="UPH Pascapanen & Fermentasi">UPH Pascapanen & Fermentasi</option>
+              <option value="Industri Pengolahan Hilir">Industri Pengolahan Hilir</option>
+              <option value="Pengolahan & Ekspor">Pengolahan & Ekspor</option>
+              <option value="Riset, Benih & Edukasi">Riset, Benih & Edukasi</option>
+              <option value="Gudang & Logistik">Gudang & Logistik</option>
+              <option value="Rencana Kawasan Industri">Rencana Kawasan Industri</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>Kabupaten / Kota *</label>
+            <input type="text" id="fasKabupaten" placeholder="Contoh: Kab. Pesawaran">
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div class="form-group">
+            <label>Kecamatan</label>
+            <input type="text" id="fasKecamatan" placeholder="Contoh: Gedong Tataan">
+          </div>
+          <div class="form-group">
+            <label>Status Operasional</label>
+            <select id="fasStatus"
+              style="width:100%; padding:8px; border:1px solid #cbd5e1; border-radius:6px; font-size:12px;">
+              <option value="Beroperasi / Terverifikasi">Beroperasi / Terverifikasi</option>
+              <option value="Aktif / Operasional">Aktif / Operasional</option>
+              <option value="Rencana Pengembangan">Rencana Pengembangan</option>
+            </select>
+          </div>
+        </div>
+        <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px;">
+          <div class="form-group">
+            <label>Latitude (Y) *</label>
+            <input type="number" step="0.000001" id="fasLat" placeholder="-5.400000">
+          </div>
+          <div class="form-group">
+            <label>Longitude (X) *</label>
+            <input type="number" step="0.000001" id="fasLon" placeholder="105.150000">
+          </div>
+        </div>
+        <div class="form-group">
+          <label>Alamat Lokasi</label>
+          <input type="text" id="fasAlamat" placeholder="Alamat lengkap fasilitas">
+        </div>
+        <div class="form-group">
+          <label>Keterangan Fungsi</label>
+          <input type="text" id="fasKeterangan" placeholder="Deskripsi singkat peran fasilitas">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-cancel" onclick="closeFasilitasModal()">Batal</button>
+        <button class="btn-apply" style="background:#6d28d9;" onclick="saveFasilitas()"><i
+            class="fa-solid fa-floppy-disk"></i> Simpan ke Database</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DEMO INPUT (SIMULASI 2024) -->
+  <div class="modal-overlay" id="demoModal">
+    <div class="modal-box">
+      <div class="modal-header">
+        <h2><i class="fa-solid fa-wand-magic-sparkles"></i> Demo Input Data Baru: Periode 2024 (SIMULASI)</h2>
+        <span onclick="closeDemoModal()" style="cursor:pointer; font-size:18px;"><i
+            class="fa-solid fa-xmark"></i></span>
+      </div>
+      <div class="modal-body">
+        <p style="margin-bottom:10px; color:#475569; font-size:11.5px;">
+          Demonstrasi pemenuhan syarat presentasi WebGIS dinamis: memasukkan 1 periode data baru (<span
+            class="sim-tag">SIMULASI 2024</span>) untuk membuktikan peta koroplet, centroid, statistik, dan grafik
+          diperbarui secara realtime.
+        </p>
+        <div class="form-group">
+          <label>Label Periode Baru (Wajib berlabel SIMULASI)</label>
+          <input type="text" value="2024 (SIMULASI)" disabled style="background:#fef3c7; color:#92400e;">
+        </div>
+        <div class="form-group">
+          <label>Input Harga Produsen Kakao 2024 - SIMULASI (Rp/Kg)</label>
+          <input type="number" id="inputDemoPrice" value="32500" step="500">
+        </div>
+        <div class="form-group">
+          <label>Input Produksi Sentra Pesawaran 2024 - SIMULASI (Ton)</label>
+          <input type="number" id="inputDemoPesawaran" value="22850">
+        </div>
+        <div class="form-group">
+          <label>Total Produksi Provinsi Lampung 2024 - SIMULASI (Ton)</label>
+          <input type="number" id="inputDemoTotalProd" value="48200">
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-cancel" onclick="closeDemoModal()">Batal</button>
+        <button class="btn-apply" onclick="applyDemoData2024()"><i class="fa-solid fa-check"></i> Masukkan Data 2024
+          (SIMULASI)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL DSS & ANALISIS -->
+  <div class="modal-overlay" id="dssModal">
+    <div class="modal-box">
+      <div class="modal-header dss-hdr">
+        <h2><i class="fa-solid fa-compass-drafting"></i> Rumusan Masalah, Metode Analisis & DSS (IK-13)</h2>
+        <span onclick="closeDssModal()" style="cursor:pointer; font-size:18px;"><i class="fa-solid fa-xmark"></i></span>
+      </div>
+      <div class="modal-body">
+        <div class="dss-sec">
+          <h4>1. Masalah Nyata di Lapangan (2019–2023)</h4>
+          Produksi kakao Provinsi Lampung menurun <strong>22,45%</strong> dari 58.852 Ton (2019) menjadi 45.637 Ton
+          (2023) dengan rata-rata produktivitas turun dari 742 ke 596 Kg/Ha, padahal harga acuan produsen Kementan RI
+          naik <strong>+28,98%</strong> (Rp 19.603 menjadi Rp 25.284/Kg). Di sisi hilir, dari 28 fasilitas pascapanen
+          terverifikasi, 18 titik (64,3%) menumpuk di Pesawaran & Bandar Lampung, sehingga sentra lain seperti Lampung
+          Tengah, Lampung Timur, dan Pringsewu minim fasilitas fermentasi & pengolahan.
+        </div>
+        <div class="dss-sec">
+          <h4>2. Analisis Spasial yang Dilakukan</h4>
+          • <strong>Analisis Tren Spasio-Temporal (5 Periode 2019–2023 + 2024 SIMULASI):</strong> Melacak pergeseran
+          volume produksi, luas areal, produktivitas, dan harga.<br>
+          • <strong>Skor Berbobot MCDA (Multi-Criteria Decision Analysis):</strong><br>
+          <code>Skor = 0.40 × Norm(Produksi) + 0.35 × Norm(Luas Areal) + 0.25 × Norm(Produktivitas)</code><br>
+          Menghasilkan 3 kelas prioritas: Tinggi (Pesawaran 99,15; Lamsel 48,62; Tanggamus 36,23), Sedang (6 kab), dan
+          Rendah (6 kab/kota).<br>
+          • <strong>Overlay Kesenjangan Hilir & Akses Jalan (BIG):</strong> Memetakan rasio fasilitas terhadap sentra
+          produksi.
+        </div>
+        <div class="dss-sec">
+          <h4>3. Pengguna Keputusan (DSS Untuk Siapa?)</h4>
+          Dirancang untuk <strong>Dinas Perkebunan Provinsi Lampung dan Pemerintah Kabupaten/Kota</strong> dalam
+          menentukan: (a) lokasi prioritas bantuan rehabilitasi/peremajaan tanaman kakao, (b) pemerataan pembangunan
+          Unit Pengolahan Hasil (UPH) fermentasi di kabupaten berprioritas Sedang–Tinggi, dan (c) pemantauan transmisi
+          harga ke petani.
+        </div>
+        <div class="dss-sec" style="border-left-color:#d97706; background:#fffbeb;">
+          <h4>4. Keterangan Pelabelan SIMULASI</h4>
+          • Harga resmi Pusdatin Kementan RI (Tabel 2.35 Hal 51/78) adalah rata-rata tingkat provinsi per tahun.
+          Pembobotan diferensiasi harga per kabupaten/kota pada peta koroplet diberi label
+          <strong>SIMULASI</strong>.<br>
+          • Data tahun <strong>2024 (SIMULASI)</strong> digunakan khusus untuk uji live input periode baru saat demo
+          presentasi.
+        </div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn-apply" onclick="closeDssModal()">Tutup Panel Analisis</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast" id="toastMsg">
+    <div style="font-size:13px; font-weight:800; margin-bottom:2px;"><i class="fa-solid fa-circle-check"></i> Data 2024
+      (SIMULASI) Berhasil Dimasukkan!</div>
+    <div style="font-size:11px; opacity:0.95;">Peta koroplet, titik centroid, dan grafik tren Kementan otomatis
+      diperbarui secara realtime.</div>
+  </div>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+  <script src="js/data.js"></script>
+  <script src="js/app.js"></script>
+</body>
+
+</html>
